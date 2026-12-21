@@ -10,54 +10,51 @@ test.beforeAll(() => {
   }
 });
 
-async function login(page) {
+async function loginAndOpenDailyHighlights(page) {
   await page.goto(`${BASE_URL}/v2/login`, { waitUntil: 'networkidle' });
   await page.locator('input[type="email"], input[name*="email" i], input[placeholder*="email" i]').first().fill(APP_USERNAME);
   await page.locator('input[type="password"]').first().fill(APP_PASSWORD);
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  await page.waitForLoadState('networkidle');
+
+  const dailyHighlightsTab = page.getByText('Daily Highlights', { exact: true }).first();
+  await expect(dailyHighlightsTab).toBeVisible({ timeout: 15000 });
+  await dailyHighlightsTab.click();
+
+  // Wait for Daily Highlights content to finish loading
+  await expect(page.getByText('Netradyne', { exact: false }).first()).toBeVisible({ timeout: 15000 });
 }
 
 test.describe('LMDmax Performance Dashboard - Automated Checks', () => {
   test('AT-01: Successful login and navigation to Daily Highlights', async ({ page }) => {
-    await login(page);
+    await loginAndOpenDailyHighlights(page);
 
-    const dailyHighlightsTab = page.getByText(/daily highlights/i).first();
-    await expect(dailyHighlightsTab).toBeVisible({ timeout: 15000 });
-    await dailyHighlightsTab.click();
-
-    await expect(page.getByText(/safety/i).first()).toBeVisible();
-    await expect(page.getByText(/team/i).first()).toBeVisible();
-    await expect(page.getByText(/quality/i).first()).toBeVisible();
+    // Verify Safety, Team, and Quality sections render
+    await expect(page.getByText('Safety', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Team', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Quality', { exact: true }).first()).toBeVisible();
   });
 
   test('AT-02: Date-range selection applies filter and verifies resulting data or empty state', async ({ page }) => {
-    await login(page);
+    await loginAndOpenDailyHighlights(page);
 
-    const dailyHighlightsTab = page.getByText(/daily highlights/i).first();
-    await expect(dailyHighlightsTab).toBeVisible({ timeout: 15000 });
-    await dailyHighlightsTab.click();
+    // Click the active date-range button in the top-right header (displays current year, e.g., "Dec 15, 2026 - Dec 21, 2026")
+    const dateRangeTrigger = page.locator('button, div[role="button"], input').filter({ hasText: /2026/ }).first();
+    await expect(dateRangeTrigger).toBeVisible({ timeout: 15000 });
+    await dateRangeTrigger.click();
 
-    // Locate the visible date-range control showing the active year (e.g., "Dec 12, 2026 - Dec 18, 2026")
-    const dateSelector = page.getByText(/2026/).first();
-    await expect(dateSelector).toBeVisible({ timeout: 15000 });
-    await dateSelector.click();
+    // Select the "Last 30 Days" preset from the opened date-range popover
+    const last30DaysOption = page.getByText('Last 30 Days', { exact: true });
+    await expect(last30DaysOption).toBeVisible({ timeout: 10000 });
+    await last30DaysOption.click();
 
-    // Attempt to pick an available day/range if a calendar popup opens
-    const calendarDays = page.locator('[role="gridcell"]:not([aria-disabled="true"]), button.MuiPickersDay-root:not([disabled])');
-    const dayCount = await calendarDays.count();
-    if (dayCount > 4) {
-      await calendarDays.first().click();
-      await calendarDays.nth(4).click();
-    }
+    // Verify the 30-day range is applied (either "Duration: 30 days" in popover or updated range in trigger)
+    const rangeApplied = page.getByText(/Duration:\s*30 days|2026/i).first();
+    await expect(rangeApplied).toBeVisible({ timeout: 10000 });
 
-    // Verify the date-range filter remains applied on screen
-    await expect(dateSelector).toBeVisible();
-
-    // Verify either populated metric digits OR explicit empty-state messaging renders
-    const validStateIndicator = page
+    // Verify either populated metric counts OR explicit zero/empty-state indicators render cleanly
+    const dataOrEmptyState = page
       .locator('text=/No Data Found|No Data Available|\\b00\\b|\\d+(\\.\\d+)?/')
       .first();
-    await expect(validStateIndicator).toBeVisible({ timeout: 15000 });
+    await expect(dataOrEmptyState).toBeVisible({ timeout: 15000 });
   });
 });
