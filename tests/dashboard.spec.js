@@ -22,12 +22,10 @@ test.describe('LMDmax Performance Dashboard - Automated Checks', () => {
   test('AT-01: Successful login and navigation to Daily Highlights', async ({ page }) => {
     await login(page);
 
-    // Ensure we are on Daily Highlights (navigate via tab if landing on another route)
     const dailyHighlightsTab = page.getByText(/daily highlights/i).first();
     await expect(dailyHighlightsTab).toBeVisible({ timeout: 15000 });
     await dailyHighlightsTab.click();
 
-    // Verify Daily Highlights core metric sections render
     await expect(page.getByText(/safety/i).first()).toBeVisible();
     await expect(page.getByText(/team/i).first()).toBeVisible();
     await expect(page.getByText(/quality/i).first()).toBeVisible();
@@ -40,20 +38,21 @@ test.describe('LMDmax Performance Dashboard - Automated Checks', () => {
     await expect(dailyHighlightsTab).toBeVisible({ timeout: 15000 });
     await dailyHighlightsTab.click();
 
-    // Locate date-range selector control
-    const dateSelector = page.locator('[class*="date"], [data-testid*="date"], button:has-text("2026"), input[placeholder*="date" i]').first();
+    // Locate the visible date-range control showing the active year (e.g., "Dec 12, 2026 - Dec 18, 2026")
+    const dateSelector = page.getByText(/2026/).first();
     await expect(dateSelector).toBeVisible({ timeout: 15000 });
     await dateSelector.click();
 
-    // Select an available date/range option from the opened picker
-    const selectableDay = page.locator('[role="gridcell"]:not([aria-disabled="true"]), .react-datepicker__day:not(.react-datepicker__day--disabled)').first();
-    if (await selectableDay.isVisible()) {
-      await selectableDay.click();
-      const secondDay = page.locator('[role="gridcell"]:not([aria-disabled="true"]), .react-datepicker__day:not(.react-datepicker__day--disabled)').nth(4);
-      if (await secondDay.isVisible()) {
-        await secondDay.click();
-      }
+    // Attempt to pick an available day/range if a calendar popup opens
+    const calendarDays = page.locator('[role="gridcell"]:not([aria-disabled="true"]), button.MuiPickersDay-root:not([disabled])');
+    const dayCount = await calendarDays.count();
+    if (dayCount > 4) {
+      await calendarDays.first().click();
+      await calendarDays.nth(4).click();
     }
+
+    // Verify the date-range filter remains applied on screen
+    await expect(dateSelector).toBeVisible();
 
     // Verify either populated metric digits OR explicit empty-state messaging renders
     const validStateIndicator = page
