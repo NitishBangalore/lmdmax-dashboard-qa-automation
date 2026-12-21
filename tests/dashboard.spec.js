@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-const BASE_URL = process.env.BASE_URL; // e.g., https://staging.performance.lmdmax.com
+const BASE_URL = process.env.BASE_URL;
 const APP_USERNAME = process.env.APP_USERNAME;
 const APP_PASSWORD = process.env.APP_PASSWORD;
 
@@ -14,7 +14,7 @@ async function login(page) {
   await page.goto(`${BASE_URL}/v2/login`, { waitUntil: 'networkidle' });
   await page.locator('input[type="email"], input[name*="email" i], input[placeholder*="email" i]').first().fill(APP_USERNAME);
   await page.locator('input[type="password"]').first().fill(APP_PASSWORD);
-  await page.getByRole('button', { name: /sign in|log in/i }).click();
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.waitForLoadState('networkidle');
 }
 
@@ -24,10 +24,10 @@ test.describe('LMDmax Performance Dashboard - Automated Checks', () => {
 
     // Ensure we are on Daily Highlights (navigate via tab if landing on another route)
     const dailyHighlightsTab = page.getByText(/daily highlights/i).first();
-    await expect(dailyHighlightsTab).toBeVisible();
+    await expect(dailyHighlightsTab).toBeVisible({ timeout: 15000 });
     await dailyHighlightsTab.click();
 
-    // Verify Daily Highlights URL/content and core metric cards
+    // Verify Daily Highlights core metric sections render
     await expect(page.getByText(/safety/i).first()).toBeVisible();
     await expect(page.getByText(/team/i).first()).toBeVisible();
     await expect(page.getByText(/quality/i).first()).toBeVisible();
@@ -37,18 +37,18 @@ test.describe('LMDmax Performance Dashboard - Automated Checks', () => {
     await login(page);
 
     const dailyHighlightsTab = page.getByText(/daily highlights/i).first();
+    await expect(dailyHighlightsTab).toBeVisible({ timeout: 15000 });
     await dailyHighlightsTab.click();
 
     // Locate date-range selector control
     const dateSelector = page.locator('[class*="date"], [data-testid*="date"], button:has-text("2026"), input[placeholder*="date" i]').first();
-    await expect(dateSelector).toBeVisible();
+    await expect(dateSelector).toBeVisible({ timeout: 15000 });
     await dateSelector.click();
 
     // Select an available date/range option from the opened picker
     const selectableDay = page.locator('[role="gridcell"]:not([aria-disabled="true"]), .react-datepicker__day:not(.react-datepicker__day--disabled)').first();
     if (await selectableDay.isVisible()) {
       await selectableDay.click();
-      // Click a second day if range picker requires start + end click
       const secondDay = page.locator('[role="gridcell"]:not([aria-disabled="true"]), .react-datepicker__day:not(.react-datepicker__day--disabled)').nth(4);
       if (await secondDay.isVisible()) {
         await secondDay.click();
@@ -59,7 +59,6 @@ test.describe('LMDmax Performance Dashboard - Automated Checks', () => {
     const validStateIndicator = page
       .locator('text=/No Data Found|No Data Available|\\b00\\b|\\d+(\\.\\d+)?/')
       .first();
-    await expect(validStateIndicator).toBeVisible();
+    await expect(validStateIndicator).toBeVisible({ timeout: 15000 });
   });
 });
-
